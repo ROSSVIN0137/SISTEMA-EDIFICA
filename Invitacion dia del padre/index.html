@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inventario Edifica</title>
+    <style>
+        :root {
+            --primario: #e67e22;
+            --exito: #27ae60;
+            --peligro: #c0392b;
+            --advertencia: #f1c40f;
+            --info: #2980b9;
+            --neutro: #7f8c8d;
+            --fondo: #f5f5f0;
+            --tarjeta: #ffffff;
+            --texto: #333333;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
+        body { background-color: var(--fondo); color: var(--texto); }
+        
+        /* Tipografía grande (RNF1) */
+        h1 { font-size: 2rem; margin-bottom: 1rem; }
+        h2 { font-size: 1.5rem; margin-bottom: 1rem; border-bottom: 2px solid var(--neutro); padding-bottom: 5px; }
+        
+        /* Layout */
+        .container { max-w-width: 1200px; margin: 0 auto; padding: 20px; }
+        .hidden { display: none !important; }
+        .grid { display: grid; gap: 15px; }
+        .grid-2 { grid-template-columns: 1fr 1fr; }
+        .grid-3 { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+        
+        /* Tarjetas */
+        .card { background: var(--tarjeta); padding: 20px; border: 2px solid #ccc; border-radius: 8px; }
+        
+        /* Botones gigantes (RNF1) */
+        .btn { 
+            display: block; width: 100%; min-height: 60px; font-size: 1.5rem; font-weight: bold; 
+            border: none; border-radius: 8px; cursor: pointer; color: white; padding: 10px;
+            text-transform: uppercase;
+        }
+        .btn-primario { background-color: var(--primario); }
+        .btn-exito { background-color: var(--exito); font-size: 2rem; }
+        .btn-peligro { background-color: var(--peligro); font-size: 2rem; }
+        .btn-info { background-color: var(--info); }
+        .btn-neutro { background-color: var(--neutro); min-height: 40px; font-size: 1.2rem; }
+        
+        /* Formularios */
+        .form-group { margin-bottom: 20px; }
+        label { display: block; font-size: 1.2rem; font-weight: bold; margin-bottom: 8px; }
+        input, select { 
+            width: 100%; min-height: 60px; font-size: 1.5rem; padding: 10px; 
+            border: 2px solid var(--neutro); border-radius: 8px; background: #fff;
+            touch-action: manipulation; /* Evita el retraso táctil en móviles */
+        }
+        
+        button { touch-action: manipulation; }
+        
+        /* Tablas */
+        table { width: 100%; border-collapse: collapse; background: var(--tarjeta); font-size: 1.2rem; min-width: 600px; }
+        th, td { padding: 15px; text-align: left; border-bottom: 1px solid #ccc; }
+        th { background: var(--neutro); color: white; }
+        .estado-ok { background-color: #e8f5e9; border-left: 8px solid var(--exito); }
+        .estado-bajo { background-color: #ffebee; border-left: 8px solid var(--peligro); }
+        
+        /* Contenedor suave para tablas en móvil */
+        .tabla-responsive { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+        /* Navegación */
+        header { background: var(--texto); color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; }
+        
+        /* Menú deslizable táctil (Swipe) sin barra visible */
+        nav { display: flex; gap: 10px; background: #ddd; padding: 10px; overflow-x: auto; -ms-overflow-style: none; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+        nav::-webkit-scrollbar { display: none; }
+        
+        .nav-btn { background: white; border: 2px solid var(--texto); padding: 15px 20px; font-size: 1.2rem; font-weight: bold; cursor: pointer; border-radius: 5px; flex: 0 0 auto; white-space: nowrap; }
+        .nav-btn.active { background: var(--texto); color: white; }
+
+        /* Alertas / Toasts (RNF2) */
+        #toast { 
+            position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+            background: var(--texto); color: white; padding: 20px 30px; font-size: 1.2rem; font-weight: bold;
+            border-radius: 8px; display: none; z-index: 1000; box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            width: 90%; max-width: 400px; text-align: center;
+        }
+
+        /* ----- OPTIMIZACIÓN MOBILE FIRST ----- */
+        /* Grids responsivos automáticos */
+        .grid-2 { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+        .col-span-full { grid-column: 1 / -1; }
+
+        @media (max-width: 600px) {
+            h1 { font-size: 1.5rem; }
+            h2 { font-size: 1.2rem; }
+            .container { padding: 10px; }
+            .card { padding: 15px; }
+            
+            /* Ajuste de botones para pulgares en celular */
+            .btn { font-size: 1.1rem; min-height: 55px; }
+            .btn-exito, .btn-peligro { font-size: 1.2rem; }
+            
+            /* Ajustes de tabla */
+            th, td { padding: 10px; font-size: 1rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="vista-login" class="container text-center" style="margin-top: 50px;">
+        <div class="card" style="max-width: 600px; margin: auto;">
+            <h1>SISTEMA EDIFICA</h1>
+            <p style="font-size: 1.2rem; margin-bottom: 20px;">Seleccione su Rol:</p>
+            <div class="grid grid-2">
+                <button class="btn btn-info" onclick="login('bodega')">Bodega Central</button>
+                <button class="btn btn-info" onclick="login('obra')">Bodega Obra</button>
+                <button class="btn btn-primario col-span-full" onclick="login('gerente')">Gerencia Proyectos</button>
+                <button class="btn btn-neutro col-span-full" onclick="login('admin')">Gerencia General</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="vista-app" class="hidden">
+        <header>
+            <div style="font-size: 1.5rem; font-weight: bold;">EDIFICA INVENTARIO</div>
+            <div>
+                <span id="user-info" style="font-size: 1.2rem; margin-right: 15px; font-weight: bold;"></span>
+                <button onclick="logout()" class="btn btn-peligro" style="display: inline-block; width: auto; min-height: 40px; font-size: 1rem; padding: 10px 20px;">SALIR</button>
+            </div>
+        </header>
+
+        <nav id="menu-navegacion"></nav>
+
+        <main class="container">
+            
+            <!-- Dashboard -->
+            <div id="modulo-dashboard" class="modulo hidden">
+                <h2>RESUMEN EJECUTIVO</h2>
+                <div class="grid grid-3" style="margin-bottom: 20px;">
+                    <div class="card" style="text-align: center;">
+                        <h3>Total Movimientos</h3>
+                        <div id="dash-movs" style="font-size: 3rem; font-weight: bold; color: var(--info);">0</div>
+                    </div>
+                    <div class="card" style="text-align: center; border-color: var(--peligro);">
+                        <h3>Alertas (Stock Bajo)</h3>
+                        <div id="dash-alertas" style="font-size: 3rem; font-weight: bold; color: var(--peligro);">0</div>
+                    </div>
+                </div>
+                <div id="panel-alertas" class="card hidden" style="background: var(--peligro); color: white;">
+                    <h3 style="margin-bottom: 10px;">¡URGENTE COMPRAR!</h3>
+                    <ul id="lista-alertas" style="font-size: 1.2rem; margin-left: 20px;"></ul>
+                </div>
+            </div>
+
+            <!-- Entrada -->
+            <div id="modulo-entrada" class="modulo hidden">
+                <h2>REGISTRAR ENTRADA</h2>
+                <form id="form-entrada" class="card" onsubmit="guardarEntrada(event)">
+                    <div class="form-group">
+                        <label>Material:</label>
+                        <select id="ent-mat" required></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Cantidad recibida:</label>
+                        <input type="number" id="ent-cant" min="1" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Proveedor / Origen:</label>
+                        <input type="text" id="ent-orig" required>
+                    </div>
+                    <button type="submit" class="btn btn-exito">GUARDAR ENTRADA</button>
+                </form>
+            </div>
+
+            <!-- Salida (Proyecto Obligatorio - RF2) -->
+            <div id="modulo-salida" class="modulo hidden">
+                <h2>REGISTRAR SALIDA</h2>
+                <form id="form-salida" class="card" onsubmit="guardarSalida(event)">
+                    <div class="form-group">
+                        <label>Material:</label>
+                        <select id="sal-mat" required onchange="mostrarStockDisponible()"></select>
+                        <div id="sal-stock" style="font-size: 1.2rem; font-weight: bold; color: var(--primario); margin-top: 5px;"></div>
+                    </div>
+                    <div class="form-group">
+                        <label>Cantidad a entregar:</label>
+                        <input type="number" id="sal-cant" min="1" required>
+                    </div>
+                    <div class="form-group" style="background: #fff3e0; padding: 15px; border: 2px solid var(--primario);">
+                        <label>PROYECTO DESTINO (Obligatorio):</label>
+                        <select id="sal-proy" required>
+                            <option value="" disabled selected>-- SELECCIONE --</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Solicitante (Persona que recibe):</label>
+                        <input type="text" id="sal-sol" required>
+                    </div>
+                    <button type="submit" class="btn btn-peligro">GUARDAR SALIDA</button>
+                </form>
+            </div>
+
+            <!-- Inventario -->
+            <div id="modulo-inventario" class="modulo hidden">
+                <h2>EXISTENCIAS ACTUALES</h2>
+                <div class="tabla-responsive">
+                    <table id="tabla-inventario">
+                        <thead>
+                            <tr>
+                                <th>Material</th>
+                                <th>Stock Actual</th>
+                                <th>Unidad</th>
+                                <th>Mínimo Requerido</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Historial -->
+            <div id="modulo-historial" class="modulo hidden">
+                <h2>ÚLTIMOS MOVIMIENTOS</h2>
+                <div class="tabla-responsive">
+                    <table id="tabla-historial">
+                        <thead>
+                            <tr>
+                                <th>Fecha/Hora</th>
+                                <th>Tipo</th>
+                                <th>Material</th>
+                                <th>Cantidad</th>
+                                <th>Destino/Origen</th>
+                                <th>Usuario</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Reportes -->
+            <div id="modulo-reportes" class="modulo hidden">
+                <h2>REPORTES Y EXPORTACIÓN</h2>
+                <div class="grid grid-2">
+                    <button class="btn btn-info" onclick="exportarCSV('inventario')">EXPORTAR INVENTARIO (CSV)</button>
+                    <button class="btn btn-info" onclick="exportarCSV('movimientos')">EXPORTAR MOVIMIENTOS (CSV)</button>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <div id="toast">MENSAJE</div>
+
+    <script>
+        const DATOS_INICIALES = [
+            { id: "cemento", nombre: "Cemento Portland", unidad: "sacos", stock: 150, min: 50 },
+            { id: "arena", nombre: "Arena", unidad: "m³", stock: 80, min: 30 },
+            { id: "grava", nombre: "Grava", unidad: "m³", stock: 60, min: 25 },
+            { id: "varilla", nombre: "Varilla de acero corrugada", unidad: "piezas", stock: 200, min: 80 },
+            { id: "block", nombre: "Block de concreto", unidad: "piezas", stock: 500, min: 200 },
+            { id: "pvc", nombre: "Tubo PVC", unidad: "piezas", stock: 120, min: 50 },
+            { id: "cable", nombre: "Cable eléctrico THW", unidad: "m", stock: 300, min: 100 },
+            { id: "pintura", nombre: "Pintura vinílica", unidad: "galones", stock: 40, min: 15 },
+            { id: "loseta", nombre: "Loseta cerámica", unidad: "m²", stock: 200, min: 80 },
+            { id: "imper", nombre: "Impermeabilizante", unidad: "galones", stock: 25, min: 10 }
+        ];
+
+        const PROYECTOS = ["Casa Residencial A", "Edificio Corporativo B", "Bodega Industrial C", "Remodelación Oficinas D"];
+
+        const ROLES = {
+            'bodega': { nombre: 'Bodega Central', vistas: ['entrada', 'salida', 'inventario'] },
+            'obra': { nombre: 'Bodeguero en Obra', vistas: ['salida', 'inventario'] },
+            'gerente': { nombre: 'Gerencia Proyectos', vistas: ['dashboard', 'inventario', 'historial'] },
+            'admin': { nombre: 'Gerencia General', vistas: ['dashboard', 'entrada', 'salida', 'inventario', 'historial', 'reportes'] }
+        };
+
+        let usuarioActual = null;
+
+        // Inicializar LocalStorage si está vacío
+        if (!localStorage.getItem('inv_stock')) {
+            localStorage.setItem('inv_stock', JSON.stringify(DATOS_INICIALES));
+        }
+        if (!localStorage.getItem('inv_mov')) {
+            localStorage.setItem('inv_mov', JSON.stringify([]));
+        }
+
+        function getStock() { return JSON.parse(localStorage.getItem('inv_stock')); }
+        function setStock(data) { localStorage.setItem('inv_stock', JSON.stringify(data)); }
+        function getMovs() { return JSON.parse(localStorage.getItem('inv_mov')); }
+        function setMovs(data) { localStorage.setItem('inv_mov', JSON.stringify(data)); }
+
+        function login(rolId) {
+            usuarioActual = ROLES[rolId];
+            document.getElementById('user-info').innerText = usuarioActual.nombre;
+            document.getElementById('vista-login').classList.add('hidden');
+            document.getElementById('vista-app').classList.remove('hidden');
+            
+            construirMenu(usuarioActual.vistas);
+            cargarListasDesplegables();
+            navegar(usuarioActual.vistas[0]); // Abre la primera vista permitida
+        }
+
+        function logout() {
+            usuarioActual = null;
+            document.getElementById('vista-app').classList.add('hidden');
+            document.getElementById('vista-login').classList.remove('hidden');
+        }
+
+        function construirMenu(vistasPermitidas) {
+            const nav = document.getElementById('menu-navegacion');
+            nav.innerHTML = '';
+            const nombres = {
+                'dashboard': 'RESUMEN', 'entrada': 'ENTRADAS', 'salida': 'SALIDAS',
+                'inventario': 'STOCK', 'historial': 'HISTORIAL', 'reportes': 'REPORTES'
+            };
+            
+            vistasPermitidas.forEach(vista => {
+                const btn = document.createElement('button');
+                btn.className = 'nav-btn';
+                btn.id = `btn-nav-${vista}`;
+                btn.innerText = nombres[vista];
+                btn.onclick = () => navegar(vista);
+                nav.appendChild(btn);
+            });
+        }
+
+        function navegar(idModulo) {
+            document.querySelectorAll('.modulo').forEach(m => m.classList.add('hidden'));
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            
+            document.getElementById(`modulo-${idModulo}`).classList.remove('hidden');
+            document.getElementById(`btn-nav-${idModulo}`).classList.add('active');
+
+            // Refrescar datos al abrir módulo
+            if (idModulo === 'dashboard') renderDashboard();
+            if (idModulo === 'inventario') renderInventario();
+            if (idModulo === 'historial') renderHistorial();
+        }
+
+        function cargarListasDesplegables() {
+            const stock = getStock();
+            const comboEnt = document.getElementById('ent-mat');
+            const comboSal = document.getElementById('sal-mat');
+            const comboProy = document.getElementById('sal-proy');
+            
+            let opcionesMat = '<option value="" disabled selected>-- SELECCIONE MATERIAL --</option>';
+            stock.forEach(m => { opcionesMat += `<option value="${m.id}">${m.nombre}</option>`; });
+            
+            comboEnt.innerHTML = opcionesMat;
+            comboSal.innerHTML = opcionesMat;
+
+            let opcionesProy = '<option value="" disabled selected>-- SELECCIONE PROYECTO --</option>';
+            PROYECTOS.forEach(p => { opcionesProy += `<option value="${p}">${p}</option>`; });
+            comboProy.innerHTML = opcionesProy;
+        }
+
+        function registrarMovimiento(tipo, idMat, cant, ref) {
+            const movs = getMovs();
+            const matNombre = getStock().find(m => m.id === idMat).nombre;
+            const fecha = new Date();
+            movs.push({
+                fecha: fecha.toLocaleDateString() + ' ' + fecha.toLocaleTimeString(),
+                tipo: tipo,
+                material: matNombre,
+                cant: cant,
+                ref: ref,
+                usuario: usuarioActual.nombre
+            });
+            setMovs(movs);
+        }
+
+        function mostrarToast(mensaje, esError = false) {
+            const t = document.getElementById('toast');
+            t.innerText = mensaje;
+            t.style.background = esError ? 'var(--peligro)' : 'var(--texto)';
+            t.style.display = 'block';
+            setTimeout(() => t.style.display = 'none', 3000);
+        }
+
+        function guardarEntrada(e) {
+            e.preventDefault();
+            const idMat = document.getElementById('ent-mat').value;
+            const cant = parseInt(document.getElementById('ent-cant').value);
+            const origen = document.getElementById('ent-orig').value;
+
+            const stock = getStock();
+            const item = stock.find(m => m.id === idMat);
+            item.stock += cant;
+            
+            setStock(stock);
+            registrarMovimiento('ENTRADA', idMat, cant, origen);
+            
+            document.getElementById('form-entrada').reset();
+            mostrarToast(`+${cant} ${item.unidad} de ${item.nombre} GUARDADO`);
+        }
+
+        function mostrarStockDisponible() {
+            const idMat = document.getElementById('sal-mat').value;
+            if(!idMat) return;
+            const item = getStock().find(m => m.id === idMat);
+            document.getElementById('sal-stock').innerText = `Disponible: ${item.stock} ${item.unidad}`;
+        }
+
+        function guardarSalida(e) {
+            e.preventDefault();
+            const idMat = document.getElementById('sal-mat').value;
+            const cant = parseInt(document.getElementById('sal-cant').value);
+            const proy = document.getElementById('sal-proy').value; // Obligatorio por HTML "required"
+            const sol = document.getElementById('sal-sol').value;
+
+            const stock = getStock();
+            const item = stock.find(m => m.id === idMat);
+
+            if (cant > item.stock) {
+                mostrarToast('ERROR: STOCK INSUFICIENTE', true);
+                return;
+            }
+
+            item.stock -= cant;
+            setStock(stock);
+            registrarMovimiento('SALIDA', idMat, cant, `${proy} (${sol})`);
+            
+            document.getElementById('form-salida').reset();
+            document.getElementById('sal-stock').innerText = '';
+            mostrarToast(`SALIDA REGISTRADA A ${proy}`);
+        }
+
+        function renderInventario() {
+            const tbody = document.querySelector('#tabla-inventario tbody');
+            tbody.innerHTML = '';
+            getStock().forEach(m => {
+                const esBajo = m.stock <= m.min;
+                const clase = esBajo ? 'estado-bajo' : 'estado-ok';
+                tbody.innerHTML += `
+                    <tr class="${clase}">
+                        <td style="font-weight: bold;">${m.nombre}</td>
+                        <td style="font-size: 1.5rem; font-weight: bold;">${m.stock}</td>
+                        <td>${m.unidad}</td>
+                        <td>${m.min}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        function renderHistorial() {
+            const tbody = document.querySelector('#tabla-historial tbody');
+            tbody.innerHTML = '';
+            // Mostrar últimos 50 invertidos
+            const movs = getMovs().reverse().slice(0, 50); 
+            movs.forEach(m => {
+                const color = m.tipo === 'ENTRADA' ? 'var(--exito)' : 'var(--peligro)';
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${m.fecha}</td>
+                        <td style="color: ${color}; font-weight: bold;">${m.tipo}</td>
+                        <td>${m.material}</td>
+                        <td style="font-weight: bold; font-size: 1.2rem;">${m.cant}</td>
+                        <td>${m.ref}</td>
+                        <td>${m.usuario}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        function renderDashboard() {
+            const stock = getStock();
+            const alertas = stock.filter(m => m.stock <= m.min);
+            
+            document.getElementById('dash-movs').innerText = getMovs().length;
+            document.getElementById('dash-alertas').innerText = alertas.length;
+            
+            const panelAlertas = document.getElementById('panel-alertas');
+            const lista = document.getElementById('lista-alertas');
+            lista.innerHTML = '';
+            
+            if (alertas.length > 0) {
+                panelAlertas.classList.remove('hidden');
+                alertas.forEach(m => {
+                    lista.innerHTML += `<li>${m.nombre}: Quedan ${m.stock} (Mínimo: ${m.min})</li>`;
+                });
+            } else {
+                panelAlertas.classList.add('hidden');
+            }
+        }
+
+        function exportarCSV(tipo) {
+            let csv = "";
+            if (tipo === 'inventario') {
+                csv = "ID,Nombre,Unidad,Stock Actual,Minimo\n";
+                getStock().forEach(m => { csv += `${m.id},${m.nombre},${m.unidad},${m.stock},${m.min}\n`; });
+            } else {
+                csv = "Fecha,Tipo,Material,Cantidad,Referencia,Usuario\n";
+                getMovs().forEach(m => { csv += `${m.fecha},${m.tipo},${m.material},${m.cant},"${m.ref}",${m.usuario}\n`; });
+            }
+
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.setAttribute('href', url);
+            a.setAttribute('download', `Edifica_${tipo}.csv`);
+            a.click();
+            mostrarToast('ARCHIVO EXPORTADO');
+        }
+    </script>
+</body>
+</html>
